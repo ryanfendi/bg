@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>Background Remover Offline</title>
+<style>
+:root{--bg:#f3f5f8;--panel:#fff;--ink:#172033;--muted:#667085;--line:#e4e8ef;--accent:#2563eb;--accent2:#1d4ed8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:#111827;color:#fff;padding:20px 24px}header .wrap{max-width:1100px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:750;font-size:19px;letter-spacing:-.3px}.brand span{color:#93c5fd}.offline{font-size:12px;border:1px solid #475569;border-radius:99px;padding:5px 10px;color:#cbd5e1}
+main{max-width:1100px;margin:28px auto;padding:0 18px}.intro{margin-bottom:20px}.intro h1{font-size:27px;line-height:1.2;margin:0 0 7px;letter-spacing:-.7px}.intro p{color:var(--muted);margin:0}
+.layout{display:grid;grid-template-columns:320px 1fr;gap:18px;align-items:start}
+.panel,.workspace{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 18px #17203308}
+.panel{padding:18px}.workspace{padding:16px;min-height:490px}
+h2{font-size:15px;margin:0 0 14px}.field{margin:16px 0}.field label{display:flex;justify-content:space-between;font-weight:650;font-size:13px;margin-bottom:7px}
+small,.hint{color:var(--muted);font-size:12px}.upload{display:block;border:1.5px dashed #b8c4d6;border-radius:12px;padding:18px;text-align:center;cursor:pointer;background:#f8fafc}.upload:hover{border-color:var(--accent);background:#eff6ff}.upload strong{display:block;margin:5px 0}.upload input{display:none}
+button{border:0;border-radius:10px;padding:11px 14px;font:650 13px inherit;cursor:pointer;transition:.15s}
+.primary{background:var(--accent);color:white;width:100%}.primary:hover{background:var(--accent2)}.secondary{background:#eef2f7;color:#263247}.secondary:hover{background:#e2e8f0}.button-row{display:flex;gap:8px}.button-row button{flex:1}
+input[type=range]{width:100%;accent-color:var(--accent)}input[type=color]{width:42px;height:30px;border:0;background:none;vertical-align:middle}
+.stage-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.stage-head strong{font-size:14px}.stage{min-height:405px;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;background-color:#f8fafc;background-image:linear-gradient(45deg,#e8edf4 25%,transparent 25%),linear-gradient(-45deg,#e8edf4 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e8edf4 75%),linear-gradient(-45deg,transparent 75%,#e8edf4 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0}
+#preview{max-width:100%;max-height:70vh;object-fit:contain;display:none;cursor:crosshair}#empty{text-align:center;padding:40px;color:#8792a5}#empty .symbol{font-size:42px;margin-bottom:10px}
+.notice{background:#eff6ff;color:#1e40af;border-radius:10px;padding:10px 12px;font-size:12px;margin-top:14px}
+.status{font-size:12px;color:var(--muted);margin-top:10px;min-height:18px}
+footer{max-width:1100px;margin:18px auto 35px;padding:0 18px;color:#8992a2;font-size:12px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.workspace{min-height:350px}.stage{min-height:300px}header{padding:16px}.intro h1{font-size:23px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand">BG <span>Remover</span></div><div class="offline">● 100% OFFLINE</div></div></header>
+<main>
+ <section class="intro"><h1>Hapus background foto</h1><p>Proses gambar langsung di perangkat Anda. Tidak perlu akun atau koneksi internet.</p></section>
+ <div class="layout">
+  <aside class="panel">
+   <h2>Pengaturan</h2>
+   <label class="upload" for="file"><div style="font-size:26px">＋</div><strong>Pilih gambar</strong><small>JPG, PNG, atau WEBP</small><input id="file" type="file" accept="image/*"></label>
+   <div class="field"><label for="tolerance">Toleransi warna <output id="tolVal">38</output></label><input id="tolerance" type="range" min="5" max="110" value="38"><small>Naikkan jika masih ada sisa warna background.</small></div>
+   <div class="field"><label for="softness">Tepi halus <output id="softVal">18</output></label><input id="softness" type="range" min="0" max="60" value="18"><small>Menghaluskan pinggiran objek.</small></div>
+   <div class="field"><label>Warna latar pratinjau <input id="bgColor" type="color" value="#dbeafe"></label><small>Hanya untuk pratinjau, hasil unduhan tetap transparan.</small></div>
+   <div class="button-row"><button class="secondary" id="autoBtn" disabled>Otomatis</button><button class="secondary" id="resetBtn" disabled>Reset</button></div>
+   <div class="notice"><b>Cara pakai:</b> Pilih gambar, lalu klik bagian background yang ingin dihapus. Klik beberapa area jika warnanya berbeda. Gunakan slider untuk menyesuaikan hasil.</div>
+   <button class="primary" id="downloadBtn" disabled style="margin-top:16px">↓ Download PNG transparan</button>
+   <div class="status" id="status">Belum ada gambar.</div>
+  </aside>
+  <section class="workspace">
+   <div class="stage-head"><strong>Pratinjau hasil</strong><small id="dimensions">Belum ada gambar</small></div>
+   <div class="stage" id="stage"><div id="empty"><div class="symbol">▧</div><b>Gambar Anda tampil di sini</b><br><small>Klik area background pada gambar untuk menghapusnya.</small></div><canvas id="preview"></canvas></div>
+  </section>
+ </div>
+</main>
+<footer>Privasi terjaga: gambar diproses di browser dan tidak dikirim ke server. Hasil terbaik diperoleh pada foto dengan background yang warnanya cukup berbeda dari objek.</footer>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id), file=$('file'), canvas=$('preview'), ctx=canvas.getContext('2d',{willReadFrequently:true});
+ let original=null, originalW=0, originalH=0, sourceName='gambar', seeds=[], result=null, busy=false;
+ const tolerance=$('tolerance'), softness=$('softness');
+ function say(s){$('status').textContent=s}
+ function updateLabels(){$('tolVal').textContent=tolerance.value;$('softVal').textContent=softness.value}
+ tolerance.oninput=softness.oninput=()=>{updateLabels();if(original)render()}
+ $('bgColor').oninput=()=>{$('stage').style.backgroundColor=$('bgColor').value}
+ file.onchange=()=>{
+  const f=file.files&&file.files[0];if(!f)return;
+  if(!f.type.startsWith('image/')){say('File bukan gambar yang didukung.');return}
+  const url=URL.createObjectURL(f), img=new Image();
+  img.onload=()=>{
+   URL.revokeObjectURL(url);originalW=img.naturalWidth;originalH=img.naturalHeight;
+   const max=1800, scale=Math.min(1,max/Math.max(originalW,originalH));
+   canvas.width=Math.max(1,Math.round(originalW*scale));canvas.height=Math.max(1,Math.round(originalH*scale));
+   ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   original=ctx.getImageData(0,0,canvas.width,canvas.height);seeds=[];sourceName=f.name.replace(/\.[^.]+$/,'')||'gambar';
+   $('empty').style.display='none';canvas.style.display='block';$('autoBtn').disabled=$('resetBtn').disabled=$('downloadBtn').disabled=false;
+   $('dimensions').textContent=originalW+' × '+originalH+' px';say('Gambar siap. Klik area background untuk menghapus.');render();
+  };
+  img.onerror=()=>say('Gagal membuka gambar. Coba file gambar lain.');img.src=url;
+ };
+ function colorAt(data,w,x,y){const i=(y*w+x)*4;return [data[i],data[i+1],data[i+2]]}
+ function dist(a,b){return Math.sqrt((a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2)}
+ function process(){
+  if(!original)return null;
+  const w=original.width,h=original.height,src=original.data,out=new Uint8ClampedArray(src),n=w*h;
+  const mask=new Uint8Array(n), queue=new Int32Array(n), tol=Number(tolerance.value), soft=Number(softness.value);
+  // Flood-fill only connected pixels similar to each user-selected background sample.
+  for(const seed of seeds){
+   const sx=Math.max(0,Math.min(w-1,Math.round(seed.x))),sy=Math.max(0,Math.min(h-1,Math.round(seed.y))), seedColor=colorAt(src,w,sx,sy);
+   let head=0,tail=0,idx=sy*w+sx;if(mask[idx])continue;queue[tail++]=idx;mask[idx]=1;
+   while(head<tail){
+    const p=queue[head++],x=p%w,y=(p/w)|0;
+    const neighbors=[x>0?p-1:-1,x<w-1?p+1:-1,y>0?p-w:-1,y<h-1?p+w:-1];
+    for(const q of neighbors){if(q<0||mask[q])continue;const c=q*4;
+      if(dist([src[c],src[c+1],src[c+2]],seedColor)<=tol){mask[q]=1;queue[tail++]=q;}
+    }
+   }
+  }
+  // Make a soft transition along the detected boundary, preserving the fully selected background.
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const p=y*w+x,i=p*4;if(!mask[p])continue;
+   let edge=false;
+   if(x>0&&!mask[p-1]||x<w-1&&!mask[p+1]||y>0&&!mask[p-w]||y<h-1&&!mask[p+w])edge=true;
+   out[i+3]=edge?Math.max(0,Math.round(255*(1-Math.min(1,soft/60)*.65))):0;
+  }
+  return new ImageData(out,w,h);
+ }
+ function render(){
+  if(!original||busy)return;
+  busy=true;
+  try{result=process();if(result)ctx.putImageData(result,0,0);say(seeds.length?seeds.length+' area background dipilih.':'Belum ada area background dipilih.')}catch(e){say('Terjadi kesalahan saat memproses gambar.')}finally{busy=false}
+ }
+ canvas.addEventListener('click',e=>{
+  if(!original)return;const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;
+  seeds.push({x,y});render();
+ });
+ $('autoBtn').onclick=()=>{
+  if(!original)return;seeds=[];
+  const w=original.width,h=original.height,pts=[[1,1],[w-2,1],[1,h-2],[w-2,h-2],[Math.floor(w/2),1],[Math.floor(w/2),h-2],[1,Math.floor(h/2)],[w-2,Math.floor(h/2)]];
+  pts.forEach(p=>seeds.push({x:p[0],y:p[1]}));render();
+ };
+ $('resetBtn').onclick=()=>{if(!original)return;seeds=[];ctx.putImageData(original,0,0);result=original;say('Gambar dikembalikan seperti semula.')};
+ $('downloadBtn').onclick=()=>{
+  if(!original)return;
+  // Reprocess if current canvas has not yet been updated.
+  if(!result)result=process();
+  const exportCanvas=document.createElement('canvas');exportCanvas.width=originalW;exportCanvas.height=originalH;
+  const ex=exportCanvas.getContext('2d');
+  const temp=document.createElement('canvas');temp.width=original.width;temp.height=original.height;temp.getContext('2d').putImageData(result||original,0,0);
+  ex.imageSmoothingEnabled=true;ex.imageSmoothingQuality='high';ex.drawImage(temp,0,0,originalW,originalH);
+  exportCanvas.toBlob(blob=>{if(!blob){say('Gagal membuat PNG.');return}const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=sourceName+'-tanpa-background.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);say('PNG berhasil disiapkan untuk diunduh.')},'image/png');
+ };
+ updateLabels();
+})();
+</script>
+</body></html>
